@@ -50,16 +50,23 @@ The models can also be read at the same time, one per terminal (`extract_data.py
 ## Method
 
 - **Point values.** Both models are interpolated linearly inside the triangle that holds the buoy. STOFS-3D's mesh is made of triangles; each ECCOFS grid cell with four wet corners is split into two. STOFS-3D currents at 2 m are linear between its 0.5 m and 4.5 m levels; ECCOFS stores 2 m. Model salinity is the surface value.
-- **Leads.** [Rolodex](https://github.com/dcherian/rolodex) picks them from the collection of runs.
+- **Same times for both models.** Every score uses only the times that the buoy and all the compared series have, so both models are always judged on the same hours of the same days. What differs is which run, and which part of it, supplies the value for each time.
+- **Which part of a run.** [Rolodex](https://github.com/dcherian/rolodex) picks it from the collection of runs. Hours here count from the start of each run's forecast, so negative hours are analysis (ECCOFS) or nowcast (STOFS-3D):
 
-  | | Analysis or nowcast | Best estimate | Forecast day 1 |
-  |---|---|---|---|
-  | ECCOFS | first 72 h of a run | newest run at least 27 h in, normally leads 27 to 48 h | 75 to 96 h |
-  | STOFS-3D | leads −23 to 0 h | newest run's nowcast | 1 to 24 h |
+  | Hours from the start of the forecast | ECCOFS | STOFS-3D |
+  |---|---|---|
+  | Whole run | −72 to +120 | −23 to +96 |
+  | Best estimate | −45 to −24 | −23 to 0 |
+  | Forecast day 1 | +3 to +24 | +1 to +24 |
+  | Forecast day 2, and so on | +27 to +48 | +25 to +48 |
 
-  Each forecast day joins the same 24 hours of leads from every run. Only analysis and nowcast times count in the best-estimate scores.
+  Forecast days are like for like: the same 24 hours after the forecast starts, joined from every run (ECCOFS has output every 3 hours, STOFS-3D every hour). At a single time the two can still be 12 hours apart in lead, because ECCOFS forecasts start at 00 UTC and STOFS-3D's at 12 UTC.
+
+  **The best estimates are not like for like.** ECCOFS's comes from the middle day of its 3-day analysis, as in the published best-estimate store, and STOFS-3D's from its 1-day nowcast. If a run is missing, the previous run fills in with later hours. Only analysis and nowcast values count in these scores.
+
+  The stores and the code count `step` from the start of the run instead. ECCOFS's forecast starts at `step` = 72 h and STOFS-3D's at `step` = 0.
 - **Filter.** Lanczos low-pass, 40-hour cutoff, 60-hour half window, set in hours so that it treats hourly and 3-hourly series alike. It loses 2.5 days at each end and around gaps. Buoy gaps of up to 3 hours (currents) or 4 hours (salinity) are interpolated first.
-- **Scores.** Every 3 hours, only at times that the buoy and all compared series have. Sampling ranges come from resampling blocks of 7 days (currents) or 14 days (salinity).
+- **Scores.** Every 3 hours, ECCOFS's time step. Sampling ranges come from resampling blocks of 7 days (currents) or 14 days (salinity).
 - **Buoy data.** Only values that pass NERACOOS quality control. [`config.py`](src/buoyskill/config.py) lists the data left out because they are wrong although they pass: B01's 2 m current meter, M01 salinity from 1 to 12 October, and short salinity spikes at F01 and B01.
 
 ## Before you draw conclusions
