@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "buoyskill"
+version = "0.1.0"
+description = "Skill of ocean forecast models against NERACOOS buoys in the Gulf of Maine"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "bottleneck",
+    "icechunk>=2.2",
+    "matplotlib",
+    "netcdf4",
+    "numpy",
+    "pandas",
+    "rolodex @ git+https://github.com/dcherian/rolodex@527bd420b21e9efd88cb1601e58276d24312d040",
+    "xarray",
+    # zarr reads just the bytes it needs from uncompressed chunks; older versions fetch whole chunks
+    "zarr>=3.5",
+]
+
+[dependency-groups]
+dev = ["jupyterlab", "nbconvert", "pytest", "ruff"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/buoyskill"]
+
+[tool.ruff]
+line-length = 110
