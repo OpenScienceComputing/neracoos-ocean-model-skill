@@ -6,6 +6,10 @@ from rolodex.forecast import BestEstimate, ConstantOffset, ForecastIndex, create
 
 HOUR = pd.Timedelta(hours=1)
 
+# Hours after the start of the forecast used in the best estimate of every model: from the first, up to but not
+# including the second. 24 hours, because both models start one run a day.
+BEST_HOURS = (3, 27)
+
 
 def forecast_collection(runs):
     """Add `valid_time` = run + lead and the Rolodex index that selects along it."""
@@ -16,26 +20,27 @@ def forecast_collection(runs):
     return ds.drop_indexes(["time", "step"]).set_xindex(["time", "step", "valid_time"], ForecastIndex)
 
 
-def best_estimate(runs, model):
-    """One series: each time from the newest run whose lead there is at least `model.best_from` hours.
+def best_estimate(runs, model, hours=BEST_HOURS):
+    """One series: each time from the newest run that is at least hours[0] past the start of its forecast.
 
-    Only analysis or nowcast leads are marked True in the `is_analysis` coordinate. After the last run's
-    analysis the series continues into its forecast, which the low-pass filter needs but the scores leave out.
+    Where a run is missing, Rolodex goes on with the previous run, whose forecast is then older than
+    hours[1]. Those values are made missing, so that every value in the series has the same range of ages.
+    The `forecast_hour` coordinate holds the hours since the start of the forecast.
     """
     # Rolodex needs leads that start at 0, so count them from the first lead in the store (STOFS-3D: -23 h)
     first = pd.Timedelta(runs.step.values[0])
     shifted = runs.assign_coords(time=runs.time + first, step=runs.step - first)
-    offset = int((model.best_from * HOUR - first) / (model.dt * HOUR))
+    offset = int(((model.forecast_start + hours[0]) * HOUR - first) / (model.dt * HOUR))
     best = forecast_collection(shifted).sel(valid_time=BestEstimate(offset=offset))
-    lead = best.step + first
-    best = best.drop_vars(["time", "step"]).rename(valid_time="time")
-    return best.assign_coords(is_analysis=("time", (lead <= np.timedelta64(model.last_analysis, "h")).values))
+    age = ((best.step + first) / np.timedelta64(1, "h") - model.forecast_start).values
+    best = best.drop_vars(["time", "step"]).rename(valid_time="time").assign_coords(forecast_hour=("time", age))
+    return best.where(best.forecast_hour < hours[1])
 
 
 def forecast_day(runs, model, day):
-    """One series: the same 24 hours of leads from every run, joined. Day 1 starts right after the analysis."""
+    """One series: the same 24 hours of leads from every run, joined. Day 1 starts with the forecast."""
     fc = forecast_collection(runs)
-    start = model.last_analysis + 24 * (day - 1)
+    start = model.forecast_start + 24 * (day - 1)
     leads = range(start + model.dt, start + 24 + 1, model.dt)
     parts = [
         fc.sel(valid_time=ConstantOffset(h * HOUR))

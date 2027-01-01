@@ -54,21 +54,28 @@ def fake_runs(name, missing=3):
 
 
 @pytest.mark.parametrize("name", MODELS)
-def test_best_estimate_uses_newest_allowed_run(name):
+def test_best_estimate_uses_forecast_hours_3_to_27(name):
     model, runs = MODELS[name], fake_runs(name)
     best = best_estimate(runs, model)
     assert (np.diff(best.time) == np.timedelta64(model.dt, "h")).all()
-    for t, lead in zip(best.time.values, best.lead.values):
-        leads = (t - runs.time.values) / np.timedelta64(1, "h")
-        assert lead == leads[(leads >= model.best_from)].min()
-    assert (best.is_analysis.values == (best.lead.values <= model.last_analysis)).all()
+    age = best.forecast_hour.values
+    newest = [((t - runs.time.values) / np.timedelta64(1, "h") - model.forecast_start) for t in best.time.values]
+    assert (age == [a[a >= 3].min() for a in newest]).all()
+    # the missing run leaves a gap of one day; the previous run's older forecast does not fill it
+    used = np.isfinite(best.lead.values)
+    assert (used == (age < 27)).all()
+    assert (best.lead.values[used] - model.forecast_start == age[used]).all()
+    assert set(age[used]) == set(range(3, 27, model.dt))
+    gap = pd.Timestamp("2026-01-04") + pd.Timedelta(hours=model.forecast_start + 3)
+    assert not used[(best.time.values >= gap) & (best.time.values < gap + pd.Timedelta("1D"))].any()
+    assert used.sum() == 5 * 24 // model.dt
 
 
 @pytest.mark.parametrize("name", MODELS)
 def test_forecast_day_has_the_right_leads(name):
     model, runs = MODELS[name], fake_runs(name)
     day2 = forecast_day(runs, model, 2)
-    start = model.last_analysis + 24
+    start = model.forecast_start + 24
     assert set(day2.lead.values) == set(range(start + model.dt, start + 25, model.dt))
     run = day2.time.values - pd.to_timedelta(day2.lead.values, unit="h")
     assert set(run) == set(runs.time.values)

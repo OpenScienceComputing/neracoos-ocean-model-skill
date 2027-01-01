@@ -26,7 +26,8 @@ def quantity(ds, what):
 
 
 def lowpassed_series(data):
-    """{(name, series): low-passed dataset}; series is "best" or "day 1", "day 2", ... Buoys have only "best"."""
+    """{(name, series): low-passed dataset}; series is "best" (forecast hours 3 to 27) or "day 2", "day 3", ...
+    Buoys have only "best"."""
     buoys = xr.merge(
         [
             fill_short_gaps(data["buoys"][["u", "v"]], MAX_GAP["current"]),
@@ -35,11 +36,8 @@ def lowpassed_series(data):
     )
     out = {("buoys", "best"): lowpass(buoys, 1)}
     for name, model in MODELS.items():
-        best = best_estimate(data[name], model)
-        analysis = best.time[best.is_analysis]
-        low = lowpass(best.drop_vars("is_analysis"), model.dt)
-        out[name, "best"] = low.where(low.time.isin(analysis))
-        for day in range(1, model.forecast_days + 1):
+        out[name, "best"] = lowpass(best_estimate(data[name], model).drop_vars("forecast_hour"), model.dt)
+        for day in range(2, model.forecast_days + 1):
             out[name, f"day {day}"] = lowpass(forecast_day(data[name], model, day), model.dt)
     return out
 

@@ -62,13 +62,12 @@ class Model:
     raw: tuple  # variables read from the store
     fields: Callable  # turns them into u, v (m/s) and salinity
     dt: int  # hours between time steps
-    best_from: int  # first lead (h) used in the best estimate
-    last_analysis: int  # last lead (h) that is analysis or nowcast; the forecast starts after it
+    forecast_start: int  # lead (h) where the forecast starts; leads up to it are analysis or nowcast
     forecast_days: int
 
 
 MODELS = {
-    # Each run: 3 days of analysis, then 5 of forecast. The best estimate uses the analysis's middle day.
+    # Each run: 3 days of analysis, then 5 of forecast.
     "ECCOFS": Model(
         url="https://data.source.coop/ocean-icechunks/noaa-eccofs/eccofs-qck-fmrc",
         source="s3://noaa-nos-eccofs-pds/",
@@ -76,8 +75,7 @@ MODELS = {
         raw=("u_eastward_slice", "v_northward_slice", "salt_sur"),
         fields=eccofs_fields,
         dt=3,
-        best_from=27,
-        last_analysis=72,
+        forecast_start=72,
         forecast_days=5,
     ),
     # Each run: 24 hours of nowcast (leads -23 to 0), then 4 days of forecast.
@@ -88,8 +86,7 @@ MODELS = {
         raw=("uvel_0p5m", "vvel_0p5m", "uvel_4p5m", "vvel_4p5m", "salt_surface"),
         fields=stofs_fields,
         dt=1,
-        best_from=-23,
-        last_analysis=0,
+        forecast_start=0,
         forecast_days=4,
     ),
 }

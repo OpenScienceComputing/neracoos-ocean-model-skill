@@ -1,4 +1,5 @@
 """Figures for the notebook."""
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -34,7 +35,9 @@ def plot_series(series, what, stations, period=(None, None), kind="best", width=
                     ax.axhline(0, color="#bbbbbb", lw=0.8, zorder=0)
                 ax.set_title(station + suffix, fontsize=10.5)
             row[0].set_ylabel("cm/s" if what == "current" else "salinity")
-        fig.autofmt_xdate(rotation=0, ha="center")
+        locator = mdates.AutoDateLocator(maxticks=7)
+        axes[0, 0].xaxis.set_major_locator(locator)
+        axes[0, 0].xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
         fig.legend(*axes[0, 0].get_legend_handles_labels(), ncols=len(names), loc="outside upper right")
     return fig
 
@@ -46,11 +49,10 @@ def plot_rmse_by_day(table, unit, width=12):
         fig, axes = plt.subplots(1, len(stations), figsize=(width, 2.8), sharey=True, layout="constrained")
         for ax, station in zip(np.atleast_1d(axes), stations):
             for name, t in table[table.buoy == station].groupby("model"):
-                day = t.series.str.removeprefix("day ").replace("best", "0").astype(int)
+                day = t.series.str.removeprefix("day ").replace("best", "1").astype(int)
                 ax.plot(day, t.rmse, "o-", color=COLORS[name], lw=2, ms=6, label=name)
             ax.set_title(station, fontsize=10.5)
-            days = range(table.series.nunique())
-            ax.set_xticks(days, ["best", *map(str, days[1:])])
+            ax.set_xticks(range(1, table.series.nunique() + 1))
         axes[0].set_ylim(0)
         axes[0].set_ylabel(f"RMS error ({unit})")
         fig.supxlabel("forecast day", fontsize=10, color="#666666")
